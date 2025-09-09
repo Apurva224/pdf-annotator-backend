@@ -1,0 +1,10 @@
+const express=require('express'); const router=express.Router(); const multer=require('multer'); const {v4:uuidv4}=require('uuid'); const path=require('path'); const PDF=require('../models/PDF');
+const uploadDir=process.env.UPLOAD_DIR||'./uploads';
+const storage=multer.diskStorage({ destination: (req,file,cb)=>cb(null,uploadDir), filename: (req,file,cb)=>{ const id=uuidv4(); cb(null, id+path.extname(file.originalname)); }});
+const upload=multer({storage});
+router.post('/upload', upload.single('file'), async (req,res)=>{ try{ const file=req.file; const uuid=path.parse(file.filename).name; const pdf=new PDF({ uuid, filename: file.filename, originalName: file.originalname, userId: req.body.userId || null }); await pdf.save(); res.json({ uuid, filename: file.filename, originalName: file.originalname }); }catch(err){res.status(500).json({error:err.message});}});
+router.get('/list/:userId', async (req,res)=>{ try{ const list=await PDF.find({userId:req.params.userId}); res.json(list);}catch(err){res.status(500).json({error:err.message});}});
+router.get('/:uuid', async (req,res)=>{ try{ const pdf=await PDF.findOne({uuid:req.params.uuid}); if(!pdf) return res.status(404).json({error:'Not found'}); res.json(pdf);}catch(err){res.status(500).json({error:err.message});}});
+router.put('/rename/:uuid', async (req,res)=>{ try{ const {name}=req.body; const pdf=await PDF.findOneAndUpdate({uuid:req.params.uuid},{originalName:name},{new:true}); res.json(pdf);}catch(err){res.status(500).json({error:err.message});}});
+router.delete('/:uuid', async (req,res)=>{ try{ const pdf=await PDF.findOneAndDelete({uuid:req.params.uuid}); if(!pdf) return res.status(404).json({error:'Not found'}); res.json({success:true});}catch(err){res.status(500).json({error:err.message});}});
+module.exports=router;
